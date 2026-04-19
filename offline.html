@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>离线 - 北京地铁客流监控</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #e0e6f0;
+            text-align: center;
+            padding: 20px;
+        }
+        .offline-icon {
+            font-size: 80px;
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #00d4ff;
+            margin-bottom: 15px;
+        }
+        p {
+            color: #7a8599;
+            margin-bottom: 20px;
+            max-width: 300px;
+        }
+        button {
+            background: linear-gradient(135deg, #00d4ff, #00ff88);
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            color: #0a0e27;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="offline-icon">🚇</div>
+    <h1>暂时离线</h1>
+    <p>您当前处于离线状态，请检查网络连接后重试</p>
+    <button onclick="location.reload()">重新加载</button>
+</body>
+</html>

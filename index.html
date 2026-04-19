@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0e27">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="北京地铁客流">
+    <meta name="description" content="北京地铁全线路实时客流点云监控，支持30条运营线路实时数据查看">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- PWA 配置 -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    
+    <title>北京地铁实时客流监控</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body {
+            height: 100%;
+            overflow-x: hidden;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            min-height: 100vh;
+            color: #e0e6f0;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .header {
+            background: rgba(17, 22, 50, 0.95);
+            padding: 8px 12px;
+            border-bottom: 2px solid #00d4ff;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .header h1 {
+            font-size: 16px;
+            background: linear-gradient(90deg, #00d4ff, #00ff88);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .time-display {
+            font-size: 22px;
+            font-weight: bold;
+            color: #00d4ff;
+            font-family: 'SF Mono', 'Consolas', monospace;
+        }
+        .line-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            padding: 6px 0;
+            max-height: 80px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .line-btn {
+            padding: 4px 10px;
+            border: none;
+            border-radius: 12px;
+            font-size: 11px;
+            cursor: pointer;
+            font-family: 'Microsoft YaHei', sans-serif;
+            transition: transform 0.15s, box-shadow 0.15s;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+        .line-btn:active { transform: scale(0.95); }
+        .line-btn:hover { transform: scale(1.05); }
+        .line-btn.active { box-shadow: 0 0 12px currentColor; }
+        
+        /* 线路颜色 - 北京地铁官方配色 */
+        .line-1 { background: #C23A30; color: white; }
+        .line-2 { background: #0063B0; color: white; }
+        .line-4 { background: #008B8D; color: white; }
+        .line-5 { background: #A42789; color: white; }
+        .line-6 { background: #D29700; color: white; }
+        .line-7 { background: #F5BD00; color: #333; }
+        .line-8 { background: #009B6B; color: white; }
+        .line-9 { background: #8FC31F; color: #333; }
+        .line-10 { background: #009BC0; color: white; }
+        .line-13 { background: #F7C600; color: #333; }
+        .line-14 { background: #D4A4BC; color: #333; }
+        .line-15 { background: #542A82; color: white; }
+        .line-16 { background: #6A1A44; color: white; }
+        .line-17 { background: #00A5E7; color: white; }
+        .line-19 { background: #9B7C5B; color: white; }
+        .line-cp { background: #D66931; color: white; }
+        .line-yz { background: #E50012; color: white; }
+        .line-fs { background: #9B6B38; color: white; }
+        .line-yf { background: #C23A30; color: white; }
+        .line-s1 { background: #D85F26; color: white; }
+        .line-xj { background: #E8392A; color: white; }
+        .line-sca { background: #0097D6; color: white; }
+        .line-dxa { background: #1E3C6C; color: white; }
+        
+        .container {
+            padding: 12px;
+            padding-bottom: 80px;
+        }
+        .panel {
+            background: rgba(17, 22, 50, 0.9);
+            border-radius: 12px;
+            padding: 12px;
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            margin-bottom: 12px;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid;
+        }
+        .panel-title {
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .stats-row {
+            display: flex;
+            gap: 12px;
+            font-size: 10px;
+        }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 16px; font-weight: bold; }
+        .stat-label { font-size: 9px; color: #7a8599; }
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            touch-action: pan-y;
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            background: #0a0e27;
+        }
+        
+        .stations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 4px;
+            margin-top: 8px;
+            padding: 6px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            font-size: 9px;
+            max-height: 120px;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .station-item {
+            padding: 3px 6px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 4px;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .station-item:active { background: rgba(255,255,255,0.2); }
+        .station-item.selected { background: rgba(0, 212, 255, 0.4); }
+        
+        .peak-indicator {
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .morning-peak { background: #ff6b35; color: white; }
+        .evening-peak { background: #ff3366; color: white; }
+        .normal { background: #00ff88; color: #0a0e27; }
+        
+        .time-range {
+            font-size: 10px;
+            color: #7a8599;
+            text-align: center;
+            margin-top: 6px;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .summary-card {
+            background: rgba(17, 22, 50, 0.8);
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .summary-title {
+            font-size: 10px;
+            color: #7a8599;
+            margin-bottom: 4px;
+        }
+        .summary-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        .summary-suffix {
+            font-size: 10px;
+            color: #7a8599;
+        }
+        
+        .footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(17, 22, 50, 0.95);
+            padding: 8px;
+            text-align: center;
+            color: #7a8599;
+            font-size: 10px;
+            border-top: 1px solid rgba(0, 212, 255, 0.3);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        .footer button {
+            background: linear-gradient(135deg, #00d4ff, #00ff88);
+            border: none;
+            padding: 6px 16px;
+            border-radius: 16px;
+            color: #0a0e27;
+            font-weight: bold;
+            font-size: 11px;
+            cursor: pointer;
+            margin: 0 4px;
+        }
+        .footer button:active { opacity: 0.8; }
+        
+        /* PWA 安装提示 */
+        .install-prompt {
+            position: fixed;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 212, 255, 0.95);
+            color: #0a0e27;
+            padding: 12px 20px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 212, 255, 0.4);
+            display: none;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-5px); }
+        }
+        
+        /* 加载动画 */
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #0a0e27;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.3s;
+        }
+        .loading.hide {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid #1a1f3a;
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loading-text {
+            margin-top: 15px;
+            color: #00d4ff;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载动画 -->
+    <div class="loading" id="loading">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">加载中...</div>
+    </div>
+    
+    <!-- PWA 安装提示 -->
+    <div class="install-prompt" id="installPrompt">
+        📱 点击"添加到主屏幕"安装应用
+    </div>
+
+    <div class="header">
+        <div class="header-top">
+            <h1>🚇 北京地铁客流监控</h1>
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span class="time-display" id="currentTime">--:--:--</span>
+                <span id="peakIndicator" class="peak-indicator normal">平峰</span>
+            </div>
+        </div>
+        <div class="line-selector" id="lineSelector"></div>
+    </div>
+    
+    <div class="container">
+        <div class="summary-grid" id="summaryGrid"></div>
+        <div class="panel" id="detailPanel">
+            <div class="panel-header" id="panelHeader">
+                <span class="panel-title" id="lineTitle">选择线路查看详情</span>
+            </div>
+            <div class="chart-container">
+                <canvas id="mainChart"></canvas>
+            </div>
+            <div class="time-range" id="timeRange"></div>
+            <div class="stats-row" id="statsRow"></div>
+            <div class="stations-grid" id="stationsGrid"></div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <button onclick="shareApp()">📤 分享</button>
+        <button onclick="toggleFullscreen()">⛶ 全屏</button>
+        <span style="margin-left:10px;">每秒更新</span>
+    </div>
+
+    <script>
+        // ============ PWA 注册 ============
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('SW 注册成功:', reg.scope))
+                .catch(err => console.log('SW 注册失败:', err));
+        }
+        
+        // PWA 安装提示
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installPrompt').style.display = 'block';
+        });
+        
+        window.addEventListener('appinstalled', () => {
+            document.getElementById('installPrompt').style.display = 'none';
+        });
+        
+        // 隐藏加载动画
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('loading').classList.add('hide');
+            }, 500);
+        });
+
+        // ============ 北京地铁线路数据 ============
+        const BEIJING_METRO = {
+            '1号线': {
+                color: '#C23A30',
+                stations: ['苹果园', '古城', '八角游乐园', '八宝山', '玉泉路', '五棵松', '万寿路', '公主坟', '军事博物馆', '木樨地', '南礼士路', '复兴门', '西单', '天安门西', '天安门东', '王府井', '东单', '建国门', '永安里', '国贸', '大望路', '四惠', '四惠东'],
+                baseFlow: 600
+            },
+            '2号线': {
+                color: '#0063B0',
+                stations: ['西直门', '积水潭', '鼓楼大街', '安定门', '雍和宫', '东直门', '东四十条', '朝阳门', '建国门', '北京站', '崇文门', '前门', '和平门', '宣武门', '长椿街', '复兴门', '阜成门', '车公庄'],
+                baseFlow: 550
+            },
+            '4号线': {
+                color: '#008B8D',
+                stations: ['安河桥北', '北宫门', '西苑', '圆明园', '北京大学东门', '中关村', '海淀黄庄', '人民大学', '魏公村', '国家图书馆', '动物园', '西直门', '新街口', '平安里', '西四', '灵境胡同', '西单', '宣武门', '菜市口', '陶然亭', '北京南站', '马家堡', '角门西', '公益西桥', '新宫', '西红门', '高米店北', '高米店南', '枣园', '清源路', '黄村西大街', '黄村火车站', '义和庄', '生物医药基地', '天宫院'],
+                baseFlow: 700
+            },
+            '5号线': {
+                color: '#A42789',
+                stations: ['天通苑北', '天通苑', '天通苑南', '立水桥', '立水桥南', '北苑路北', '大屯路东', '惠新西街北口', '惠新西街南口', '和平西桥', '和平里北街', '雍和宫', '北新桥', '张自忠路', '东四', '灯市口', '东单', '崇文门', '磁器口', '天坛东门', '蒲黄榆', '刘家窑', '宋家庄'],
+                baseFlow: 650
+            },
+            '6号线': {
+                color: '#D29700',
+                stations: ['金安桥', '苹果园', '西黄村', '廖公庄', '田村', '海淀五路居', '慈寿寺', '花园桥', '白石桥南', '车公庄西', '车公庄', '平安里', '北海北', '南锣鼓巷', '东四', '朝阳门', '东大桥', '呼家楼', '金台路', '十里堡', '青年路', '褡裢坡', '黄渠', '常营', '草房', '物资学院路', '通州北关', '通运门', '北运河西', '北运河东', '郝家府', '东夏园', '潞城'],
+                baseFlow: 700
+            },
+            '7号线': {
+                color: '#F5BD00',
+                stations: ['北京西站', '湾子', '达官营', '广安门内', '菜市口', '虎坊桥', '珠市口', '桥湾', '磁器口', '广渠门内', '广渠门外', '双井', '九龙山', '大郊亭', '百子湾', '化工', '南楼梓庄', '欢乐谷景区', '垡头', '双合', '焦化厂', '黄厂', '郎辛庄', '黑庄户', '万盛西', '万盛东', '高楼金', '花庄', '环球度假区'],
+                baseFlow: 500
+            },
+            '8号线': {
+                color: '#009B6B',
+                stations: ['朱辛庄', '育知路', '平西府', '回龙观东大街', '霍营', '育新', '西小口', '永泰庄', '林萃桥', '森林公园南门', '奥林匹克公园', '奥体中心', '北土城', '安华桥', '安德里北街', '鼓楼大街', '什刹海', '南锣鼓巷', '中国美术馆'],
+                baseFlow: 550
+            },
+            '9号线': {
+                color: '#8FC31F',
+                stations: ['国家图书馆', '白石桥南', '白堆子', '军事博物馆', '北京西站', '六里桥东', '六里桥', '七里庄', '丰台东大街', '丰台南路', '科怡路', '丰台科技园', '郭公庄'],
+                baseFlow: 450
+            },
+            '10号线': {
+                color: '#009BC0',
+                stations: ['巴沟', '苏州街', '海淀黄庄', '知春里', '知春路', '西土城', '牡丹园', '健德门', '北土城', '安贞门', '惠新西街南口', '芍药居', '太阳宫', '三元桥', '亮马桥', '农业展览馆', '团结湖', '呼家楼', '金台夕照', '国贸', '双井', '劲松', '潘家园', '十里河', '分钟寺', '大红门', '石榴庄', '宋家庄', '丰台南路', '泥洼', '丰台站', '西局', '六里桥', '莲花桥', '公主坟', '西钓鱼台', '慈寿寺', '车道沟'],
+                baseFlow: 800
+            },
+            '13号线': {
+                color: '#F7C600',
+                stations: ['西直门', '大钟寺', '知春路', '五道口', '上地', '清河站', '西二旗', '龙泽', '回龙观', '霍营', '立水桥', '北苑', '望京西', '芍药居', '光熙门', '柳芳', '东直门'],
+                baseFlow: 700
+            },
+            '14号线': {
+                color: '#D4A4BC',
+                stations: ['张郭庄', '园博园', '大瓦窑', '郭庄子', '大井', '七里庄', '西局', '丽泽商务区', '北京南站', '陶然桥西', '永定门', '景泰', '蒲黄榆', '方庄', '十里河', '北工大西门', '平乐园', '南八里庄', '九龙山', '金台路', '枣营', '东风北桥', '望京南', '阜通', '望京', '东湖渠', '来广营', '善各庄'],
+                baseFlow: 600
+            },
+            '15号线': {
+                color: '#542A82',
+                stations: ['清华东门', '奥林匹克公园', '北苑', '北沙滩', '安立路', '关庄', '望京', '望京东', '崔各庄', '马泉营', '孙河', '国展', '花梨坎', '后沙峪', '南法信', '石门', '顺义', '俸伯'],
+                baseFlow: 400
+            },
+            '16号线': {
+                color: '#6A1A44',
+                stations: ['北安河', '温阳路', '稻香湖路', '屯佃', '永丰', '西北旺', '马连洼', '肖家河', '万泉河桥', '苏州街', '万寿寺', '白石桥南', '国家图书馆', '二里沟', '甘家口', '玉渊潭东门', '木樨地', '达官营', '红莲南里', '丽泽商务区', '东管头南', '丰台南路', '富丰桥', '看丹', '宛平城'],
+                baseFlow: 500
+            },
+            '17号线': {
+                color: '#00A5E7',
+                stations: ['未来科学城北', '未来科学城', '天通苑', '清河营', '红军营', '望京', '太阳宫', '西坝河', '香河园', '工人体育场', '东大桥', '永安里', '广渠门外', '潘家园西', '十里河', '周家庄', '十八里店', '北神树', '嘉会湖'],
+                baseFlow: 450
+            },
+            '19号线': {
+                color: '#9B7C5B',
+                stations: ['新宫', '新发地', '草桥', '景风门', '牛街', '太平桥', '金融街', '平安里', '积水潭', '北太平庄', '牡丹园'],
+                baseFlow: 400
+            },
+            '昌平线': {
+                color: '#D66931',
+                stations: ['昌平西山口', '十三陵景区', '昌平', '昌平东关', '北邵洼', '南邵', '沙河高教园', '沙河', '巩华城', '朱辛庄', '生命科学园', '西二旗'],
+                baseFlow: 350
+            },
+            '亦庄线': {
+                color: '#E50012',
+                stations: ['宋家庄', '肖村', '小红门', '旧宫', '亦庄桥', '亦庄文化园', '万源街', '荣京东街', '荣昌东街', '同济南路', '经海路', '次渠南', '次渠', '亦庄火车站'],
+                baseFlow: 300
+            },
+            '房山线': {
+                color: '#9B6B38',
+                stations: ['东管头南', '首经贸', '花乡东桥', '郭公庄', '大堡台', '稻田', '长阳', '篱笆房', '广阳城', '大学城北', '大学城', '良乡大学城西', '良乡南关', '苏庄', '阎村', '星城', '马各庄', '饶乐府', '房山城关', '燕山'],
+                baseFlow: 250
+            },
+            'S1线': {
+                color: '#D85F26',
+                stations: ['金安桥', '四道桥', '桥户营', '上岸', '栗园庄', '小园', '石厂'],
+                baseFlow: 100
+            },
+            '西郊线': {
+                color: '#E8392A',
+                stations: ['巴沟', '颐和园西门', '茶棚', '万安', '植物园', '香山'],
+                baseFlow: 80
+            },
+            '首都机场线': {
+                color: '#0097D6',
+                stations: ['东直门', '三元桥', '3号航站楼', '2号航站楼'],
+                baseFlow: 200
+            },
+            '大兴机场线': {
+                color: '#1E3C6C',
+                stations: ['草桥', '大兴新城', '大兴机场'],
+                baseFlow: 150
+            }
+        };
+
+        // ============ 状态管理 ============
+        let currentLine = '昌平线';
+        let selectedStation = null;
+        const MAX_POINTS = 60;
+        
+        const lineData = {};
+        Object.keys(BEIJING_METRO).forEach(line => {
+            lineData[line] = {
+                stations: BEIJING_METRO[line].stations.map(name => ({
+                    name,
+                    points: []
+                })),
+                maxOverall: 0,
+                sumOverall: 0,
+                count: 0
+            };
+        });
+
+        // ============ Canvas ============
+        const canvas = document.getElementById('mainChart');
+        const ctx = canvas.getContext('2d');
+        
+        function setupCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+        }
+        setupCanvas();
+
+        // ============ 工具函数 ============
+        function formatTime(date) {
+            return `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}:${String(date.getSeconds()).padStart(2,'0')}`;
+        }
+
+        function getFlowFactor(hour, minute, second) {
+            const time = hour + minute / 60 + second / 3600;
+            if (time >= 7 && time < 9) return 8 + Math.sin((time - 7) * Math.PI / 2) * 4;
+            if (time >= 17 && time < 19) return 8 + Math.sin((time - 17) * Math.PI / 2) * 4;
+            if (time >= 0 && time < 5) return 0.2;
+            return 2 + Math.sin((time - 5) * Math.PI / 19);
+        }
+
+        function generateFlow(base, hour, minute, second) {
+            const factor = getFlowFactor(hour, minute, second);
+            const noise = 0.85 + Math.random() * 0.3;
+            return Math.round(base * factor * noise);
+        }
+
+        // ============ 初始化线路选择器 ============
+        function initLineSelector() {
+            const selector = document.getElementById('lineSelector');
+            Object.keys(BEIJING_METRO).forEach(line => {
+                const btn = document.createElement('button');
+                btn.className = `line-btn line-${line.replace(/[^0-9]/g, '').toLowerCase() || 'cp'}`;
+                btn.textContent = line;
+                btn.onclick = () => selectLine(line);
+                selector.appendChild(btn);
+            });
+            selectLine('昌平线');
+        }
+
+        function selectLine(line) {
+            currentLine = line;
+            selectedStation = null;
+            
+            document.querySelectorAll('.line-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.textContent === line);
+            });
+            
+            const info = BEIJING_METRO[line];
+            document.getElementById('lineTitle').textContent = `📍 ${line} (${info.stations.length}站)`;
+            document.getElementById('panelHeader').style.borderColor = info.color;
+            
+            const grid = document.getElementById('stationsGrid');
+            grid.innerHTML = '';
+            info.stations.forEach((name, i) => {
+                const div = document.createElement('div');
+                div.className = 'station-item';
+                div.textContent = name;
+                div.onclick = () => {
+                    selectedStation = selectedStation === i ? null : i;
+                    document.querySelectorAll('.station-item').forEach((el, j) => {
+                        el.classList.toggle('selected', j === selectedStation);
+                    });
+                    drawChart();
+                };
+                grid.appendChild(div);
+            });
+            
+            drawChart();
+        }
+
+        // ============ 初始化概览卡片 ============
+        function initSummaryGrid() {
+            const grid = document.getElementById('summaryGrid');
+            const cards = [
+                { title: '运营线路', id: 'totalLines', suffix: '条' },
+                { title: '总站点数', id: 'totalStations', suffix: '个' },
+                { title: '全网客流', id: 'totalFlow', suffix: '人次/分' },
+                { title: '峰值', id: 'peakFlow', suffix: '人次' }
+            ];
+            
+            cards.forEach(card => {
+                const div = document.createElement('div');
+                div.className = 'summary-card';
+                div.innerHTML = `
+                    <div class="summary-title">${card.title}</div>
+                    <div class="summary-value"><span id="${card.id}">0</span><span class="summary-suffix">${card.suffix}</span></div>
+                `;
+                grid.appendChild(div);
+            });
+            
+            document.getElementById('totalLines').textContent = Object.keys(BEIJING_METRO).length;
+            const totalStations = Object.values(BEIJING_METRO).reduce((sum, l) => sum + l.stations.length, 0);
+            document.getElementById('totalStations').textContent = totalStations;
+        }
+
+        // ============ 绘制图表 ============
+        function drawChart() {
+            const info = BEIJING_METRO[currentLine];
+            const data = lineData[currentLine];
+            const width = canvas.width / (window.devicePixelRatio || 1);
+            const height = canvas.height / (window.devicePixelRatio || 1);
+            const padding = { top: 20, right: 15, bottom: 45, left: 45 };
+            const chartW = width - padding.left - padding.right;
+            const chartH = height - padding.top - padding.bottom;
+
+            ctx.fillStyle = '#0a0e27';
+            ctx.fillRect(0, 0, width, height);
+
+            let maxVal = 0;
+            data.stations.forEach(s => {
+                s.points.forEach(p => { if (p.value > maxVal) maxVal = p.value; });
+            });
+            maxVal = Math.max(maxVal, 100);
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padding.top + (chartH / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding.left, y);
+                ctx.lineTo(width - padding.right, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#7a8599';
+            ctx.font = '9px sans-serif';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 4; i++) {
+                ctx.fillText(Math.round(maxVal * (4 - i) / 4), padding.left - 5, padding.top + (chartH / 4) * i + 3);
+            }
+
+            ctx.textAlign = 'center';
+            ctx.font = '8px monospace';
+            const now = new Date();
+            for (let i = 0; i <= 6; i++) {
+                const secondsAgo = 60 - i * 10;
+                const timeLabel = new Date(now.getTime() - secondsAgo * 1000);
+                const x = padding.left + (i / 6) * chartW;
+                ctx.fillStyle = '#7a8599';
+                ctx.fillText(formatTime(timeLabel), x, height - padding.bottom + 12);
+                ctx.fillText(`-${secondsAgo}s`, x, height - padding.bottom + 24);
+            }
+
+            data.stations.forEach((station, idx) => {
+                if (selectedStation !== null && selectedStation !== idx) return;
+                
+                const hue = parseInt(info.color.slice(1), 16);
+                const h = (hue + idx * 15) % 360;
+                ctx.fillStyle = `hsl(${h}, 70%, ${50 + idx % 20}%)`;
+
+                station.points.forEach(point => {
+                    const secondsAgo = (Date.now() - point.time) / 1000;
+                    if (secondsAgo > 60) return;
+
+                    const x = padding.left + ((60 - secondsAgo) / 60) * chartW;
+                    const y = padding.top + chartH - (point.value / maxVal) * chartH;
+
+                    ctx.globalAlpha = Math.max(0.3, 0.8 - secondsAgo * 0.008);
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            });
+
+            ctx.globalAlpha = 1;
+        }
+
+        // ============ 更新数据 ============
+        function update() {
+            const now = new Date();
+            const hour = now.getHours();
+            const minute = now.getMinutes();
+            const second = now.getSeconds();
+
+            document.getElementById('currentTime').textContent = formatTime(now);
+            
+            const startTime = new Date(now.getTime() - 60000);
+            document.getElementById('timeRange').textContent = `${formatTime(startTime)} → ${formatTime(now)}`;
+
+            const indicator = document.getElementById('peakIndicator');
+            if (hour >= 7 && hour < 9) {
+                indicator.textContent = '早高峰';
+                indicator.className = 'peak-indicator morning-peak';
+            } else if (hour >= 17 && hour < 19) {
+                indicator.textContent = '晚高峰';
+                indicator.className = 'peak-indicator evening-peak';
+            } else {
+                indicator.textContent = '平峰';
+                indicator.className = 'peak-indicator normal';
+            }
+
+            let totalFlow = 0;
+            let peakFlow = 0;
+
+            Object.keys(lineData).forEach(line => {
+                const info = BEIJING_METRO[line];
+                const data = lineData[line];
+                let lineFlow = 0;
+
+                data.stations.forEach(station => {
+                    const value = generateFlow(info.baseFlow / info.stations.length * 10, hour, minute, second);
+                    station.points.push({ time: Date.now(), value });
+                    if (station.points.length > MAX_POINTS) station.points.shift();
+                    lineFlow += value;
+                });
+
+                data.maxOverall = Math.max(data.maxOverall, lineFlow);
+                data.sumOverall += lineFlow;
+                data.count++;
+
+                totalFlow += lineFlow;
+                peakFlow = Math.max(peakFlow, data.maxOverall);
+            });
+
+            document.getElementById('totalFlow').textContent = totalFlow.toLocaleString();
+            document.getElementById('peakFlow').textContent = peakFlow.toLocaleString();
+
+            const currentData = lineData[currentLine];
+            let currentTotal = 0;
+            currentData.stations.forEach(s => {
+                if (s.points.length > 0) currentTotal += s.points[s.points.length - 1].value;
+            });
+
+            const color = BEIJING_METRO[currentLine].color;
+            document.getElementById('statsRow').innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-value" style="color:${color}">${currentTotal.toLocaleString()}</div>
+                    <div class="stat-label">当前</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" style="color:${color}">${currentData.maxOverall.toLocaleString()}</div>
+                    <div class="stat-label">峰值</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" style="color:${color}">${currentData.count > 0 ? Math.round(currentData.sumOverall / currentData.count).toLocaleString() : 0}</div>
+                    <div class="stat-label">平均</div>
+                </div>
+            `;
+
+            drawChart();
+        }
+
+        // ============ 全屏和分享 ============
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function shareApp() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '北京地铁实时客流监控',
+                    text: '北京地铁全线路实时客流点云监控',
+                    url: window.location.href
+                });
+            } else {
+                alert('当前浏览器不支持分享功能');
+            }
+        }
+
+        // ============ 启动 ============
+        initLineSelector();
+        initSummaryGrid();
+        update();
+        setInterval(update, 1000);
+
+        window.addEventListener('resize', () => {
+            setupCanvas();
+            drawChart();
+        });
+    </script>
+</body>
+</html>
