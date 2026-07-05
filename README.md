@@ -1,144 +1,121 @@
-# 北京地铁实时客流监控 PWA
+# Beijing Metro Real-time Passenger Flow PWA
 
-🚇 北京地铁全线路实时客流点云监控 - 渐进式Web应用
+Beijing Subway real-time passenger flow point-cloud monitoring - Progressive Web App.
 
-## 功能特点
+## Features
 
-- ✅ 支持 **24条北京地铁线路** 实时客流监控
-- ✅ **PWA 支持** - 可添加到手机桌面，离线访问
-- ✅ **实时更新** - 每秒刷新客流数据
-- ✅ **点云可视化** - 直观展示客流变化趋势
-- ✅ **移动端优化** - 完美适配手机屏幕
-- ✅ **全屏模式** - 沉浸式体验
-- ✅ **分享功能** - 一键分享给好友
+- 22 Beijing metro lines (Lines 1/2/4-10/13-17/19 + Changping/Yizhuang/Fangshan/S1/Xijiao/Capital Airport/Daxing Airport)
+- Real-time updates every second
+- Point-cloud visualization (Canvas 2D)
+- Line switching and per-station filtering
+- PWA: installable on iOS / Android / desktop, works offline
+- Responsive mobile-first design, fullscreen mode, share API
 
-## 文件结构
+## Quick Start (30 seconds - just double-click!)
 
-```
-metro-pwa/
-├── index.html          # 主应用文件
-├── manifest.json       # PWA 配置清单
-├── sw.js              # Service Worker (离线缓存)
-├── generate-icons.html # 图标生成工具
-├── offline.html       # 离线提示页面
-└── icons/             # 应用图标文件夹
-    ├── icon-72.png
-    ├── icon-96.png
-    ├── icon-128.png
-    ├── icon-144.png
-    ├── icon-152.png
-    ├── icon-192.png
-    ├── icon-384.png
-    └── icon-512.png
-```
+### Option 1: Download and double-click (recommended)
 
-## 快速部署
+1. Go to the [Releases](https://github.com/zhenyu666-debug/ditiediantu/releases) page
+2. Download the latest zip (e.g. v1.0.1)
+3. Extract to any folder
+4. **Windows**: double-click start.bat
+   **macOS**: double-click start.command
+   **Linux**: run ./start.sh from terminal
+   **Cross-platform**: double-click start.py
+5. Wait 3 seconds - your browser opens automatically. Close the launcher window to stop.
 
-### 方法一：GitHub Pages（推荐，免费）
+The launcher will:
+- Detect Python automatically (py -3 / python3 / python)
+- Find a free port in 8080-8089
+- Open your default browser after 3 seconds
+- Show the running status and URL
 
-1. **创建 GitHub 仓库**
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git branch -M main
-   git remote add origin https://github.com/你的用户名/metro-pwa.git
-   git push -u origin main
-   ```
+If Python is not installed: download from https://www.python.org/downloads/ (be sure to check **Add Python to PATH** during install).
 
-2. **启用 GitHub Pages**
-   - 进入仓库 Settings → Pages
-   - Source 选择 `main` 分支
-   - 点击 Save
+### Option 2: Clone and run
 
-3. **访问应用**
-   - 等待几分钟后访问：`https://你的用户名.github.io/metro-pwa/`
-
-### 方法二：Vercel（推荐，免费）
-
-1. 安装 Vercel CLI：
-   ```bash
-   npm i -g vercel
-   ```
-
-2. 部署：
-   ```bash
-   cd metro-pwa
-   vercel
-   ```
-
-3. 按提示完成部署，获得 HTTPS 地址
-
-### 方法三：本地测试
-
-```bash
-# 使用 Python 简易服务器
-cd metro-pwa
+`ash
+git clone https://github.com/zhenyu666-debug/ditiediantu.git
+cd ditiediantu
 python -m http.server 8080
+# Open http://localhost:8080 in your browser
+`
 
-# 或使用 Node.js
-npx serve .
-```
+## Deploy Online
 
-访问 `http://localhost:8080`
+### GitHub Pages (free)
 
-## 生成图标
+1. Repo Settings -> Pages
+2. Source: main branch -> Save
+3. Visit https://zhenyu666-debug.github.io/ditiediantu/
 
-1. 在浏览器中打开 `generate-icons.html`
-2. 点击每个图标下方的"下载"按钮
-3. 将下载的图标保存到 `icons/` 文件夹
-4. 确保文件名正确（如 `icon-192.png`）
+### Vercel (free + auto HTTPS)
 
-## PWA 安装
+`ash
+npm i -g vercel
+cd ditiediantu
+vercel
+`
 
-### iOS (iPhone/iPad)
+## Project Structure
 
-1. 在 Safari 中打开应用网址
-2. 点击底部的"分享"按钮（方框箭头）
-3. 选择"添加到主屏幕"
-4. 点击"添加"
+`
+ditiediantu/
++- start.bat         # Windows one-click launcher
++- start.py          # Cross-platform Python launcher
++- start.sh          # Linux one-click launcher
++- start.command     # macOS one-click launcher
++- index.html        # Main app
++- manifest.json     # PWA manifest
++- sw.js             # Service Worker (offline cache)
++- offline.html      # Offline fallback page
++- icons/            # App icons (72/96/128/144/152/192/384/512 PNG)
++- generate_icons.py     # Pillow icon generator
++- generate-icons.html   # Browser-based icon generator (no Python needed)
++- deploy_github.py      # One-click GitHub Pages deploy
+`
 
-### Android
+## Generate Icons
 
-1. 在 Chrome 中打开应用网址
-2. 点击右上角菜单（三个点）
-3. 选择"添加到主屏幕"或"安装应用"
-4. 确认安装
+Two ways:
 
-### 桌面浏览器
+**Option A - Browser (no Python):**
+1. Open generate-icons.html in your browser
+2. Click each Download button
+3. Save PNG files to the icons/ folder
 
-- Chrome: 地址栏右侧会出现"安装"图标
-- Edge: 地址栏右侧会出现"安装"图标
+**Option B - Python:**
+`ash
+pip install Pillow
+python generate_icons.py
+`
 
-## 数据说明
+## PWA Install
 
-⚠️ **重要提示**：当前应用使用模拟数据，基于北京地铁历史客流规律生成。
+Once served over HTTP(S), browsers will offer an install option:
 
-如需真实数据，可考虑：
-1. 申请北京市交通委员会数据接口
-2. 接入高德地图SDK（需商业授权）
-3. 使用 MetroDB.org 历史数据
+- iOS Safari: Share -> Add to Home Screen
+- Android Chrome: Menu -> Install App
+- Desktop Chrome/Edge: install icon in address bar
 
-## 技术栈
+## Tech Stack
 
-- **前端**: 原生 HTML/CSS/JavaScript
-- **可视化**: Canvas 2D
-- **PWA**: Service Worker + Web App Manifest
-- **响应式**: 移动端优先设计
+- Native HTML / CSS / JavaScript (no build tooling, no runtime deps)
+- Canvas 2D point-cloud rendering (60 points per frame, DPR-aware)
+- Web App Manifest + Service Worker (PWA standard)
+- Python http.server for dev (any static server works)
 
-## 浏览器支持
+## Data Note
 
-- ✅ Chrome 67+
-- ✅ Safari 11.1+
-- ✅ Firefox 44+
-- ✅ Edge 79+
-- ✅ iOS Safari 11.3+
-- ✅ Android Chrome 67+
+This demo uses simulated data based on typical Beijing metro flow patterns
+(morning peak 7-9, evening peak 17-19, off-peak / night reductions).
+For real data, integrate Beijing Transportation Authority APIs or commercial
+providers (AutoNavi / Amap SDK, etc.).
 
-## 许可证
+## Browser Support
 
-MIT License
+Chrome 67+ / Safari 11.1+ / Firefox 44+ / Edge 79+ / iOS Safari 11.3+ / Android Chrome 67+
 
-## 作者
+## License
 
-北京地铁客流监控项目组
+MIT
