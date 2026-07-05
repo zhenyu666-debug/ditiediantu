@@ -1,0 +1,15 @@
+# Build artifacts
+build/
+dist/
+
+# PyInstaller spec
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Logs
+*.log
+*.err

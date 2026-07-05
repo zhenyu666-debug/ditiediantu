@@ -13,6 +13,14 @@ Beijing Subway real-time passenger flow point-cloud monitoring - Progressive Web
 
 ## Quick Start (30 seconds - just double-click!)
 
+### Option 0: Download the EXE (Windows, easiest - no Python required)
+
+1. Go to the [Releases](https://github.com/zhenyu666-debug/ditiediantu/releases) page
+2. Download the latest \ditiediantu.exe\ (~8 MB)
+3. **Double-click** \ditiediantu.exe4. Wait 3 seconds. Your browser opens automatically. Close the window to stop.
+
+That is it. No Python, no Node, no setup, no install.
+
 ### Option 1: Download and double-click (recommended)
 
 1. Go to the [Releases](https://github.com/zhenyu666-debug/ditiediantu/releases) page
@@ -61,6 +69,8 @@ vercel
 
 `
 ditiediantu/
++- ditiediantu.exe     # Windows EXE (PyInstaller, ~8 MB)
++- launcher.py          # Python source for the EXE
 +- start.bat         # Windows one-click launcher
 +- start.py          # Cross-platform Python launcher
 +- start.sh          # Linux one-click launcher
@@ -97,6 +107,23 @@ Once served over HTTP(S), browsers will offer an install option:
 - iOS Safari: Share -> Add to Home Screen
 - Android Chrome: Menu -> Install App
 - Desktop Chrome/Edge: install icon in address bar
+
+## Build the EXE from Source
+
+Requires PyInstaller 6.x and Python 3.6+ on the build machine.
+
+Run PyInstaller with the same data args listed in ditiediantu.spec:
+
+    pip install pyinstaller
+    pyinstaller --noconfirm --onefile --console --name ditiediantu \
+      --add-data "index.html;." \
+      --add-data "manifest.json;." \
+      --add-data "sw.js;." \
+      --add-data "offline.html;." \
+      --add-data "icons;icons" \
+      launcher.py
+
+Result: dist/ditiediantu.exe (~8 MB).
 
 ## Tech Stack
 
